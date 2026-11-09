@@ -9,6 +9,11 @@
 #
 # Logs: journalctl -u openzone-bridge -f
 #
+# With the Linux release instead of the repository (openzone-bridge-*-linux-x64.tar.gz
+# unpacked into /opt/openzone-bridge), the line to change is ExecStart:
+#
+#   ExecStart=/opt/openzone-bridge/openzone-bridge
+#
 # The bridge reads its configuration from .env in the working directory
 # (dotenv), so there is no EnvironmentFile here on purpose -- one source
 # of truth. Keep .env owned by the service user, mode 600.

@@ -3,7 +3,8 @@
 // folder beside it with everything the exe reads at runtime. Build time
 // only -- the host never compiles anything.
 //
-//   npm run build:sea      -> dist/openzone-bridge-<version>-win-x64/ and .zip
+//   npm run build:sea      -> dist/openzone-bridge-<version>-<platform>-<arch>/
+//                             and its .zip (Windows) or .tar.gz (Linux)
 
 import { build } from 'esbuild';
 import { inject } from 'postject';
@@ -65,10 +66,14 @@ if (!existsSync(join(site, 'index.html'))) {
 cpSync(site, join(out, 'web', 'dist'), { recursive: true });
 for (const f of ['.env.example', 'README.md', 'SETUP.md', 'LICENSE']) copyFileSync(join(root, f), join(out, f));
 
-// 5. The zip, with the platform's own tool.
+// 5. The archive, with the platform's own tool: a zip on Windows, a tar.gz
+// elsewhere -- tar keeps the executable bit, and every Linux host has it.
+let archive;
 if (process.platform === 'win32') {
-  execFileSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${out}\\*' -DestinationPath '${out}.zip' -Force`], { stdio: 'inherit' });
+  archive = `${out}.zip`;
+  execFileSync('powershell', ['-NoProfile', '-Command', `Compress-Archive -Path '${out}\\*' -DestinationPath '${archive}' -Force`], { stdio: 'inherit' });
 } else {
-  execFileSync('zip', ['-qr', `${out}.zip`, name], { cwd: dist, stdio: 'inherit' });
+  archive = `${out}.tar.gz`;
+  execFileSync('tar', ['-czf', archive, name], { cwd: dist, stdio: 'inherit' });
 }
-console.log(`built ${out} and ${out}.zip`);
+console.log(`built ${out} and ${archive}`);

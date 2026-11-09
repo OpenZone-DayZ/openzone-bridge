@@ -68,23 +68,34 @@ run, refuse to start without `.env`, and then just run `node src/index.js`.
 
 ## Running from the release
 
-Every `v*` tag is a GitHub release with `openzone-bridge-<version>-win32-x64.zip`: one
-`openzone-bridge.exe` (Node built in, nothing to install) with `web/dist/` (the admin site), `.env.example`,
-this README and SETUP.md beside it. Unzip anywhere, copy `.env.example` to `.env` next to
-the exe, fill it in (SETUP.md), run `openzone-bridge.exe`. The exe reads `.env`, keeps its
-database in `state/` and serves `web/` from its own folder, whatever the current directory
-is; update by replacing the exe and `web/`, keep `.env` and `state/`. The console clients
-`scripts/storage.mjs` and `scripts/research.mjs` are not in the exe -- the admin site covers
-them; the scripts need Node and the repository.
+Every `v*` tag is a GitHub release with two packages, one per system, each a single
+executable (Node built in, nothing to install) with `web/dist/` (the admin site),
+`.env.example`, this README and SETUP.md beside it:
+
+- **Windows x64**: `openzone-bridge-<version>-win32-x64.zip`. Unzip anywhere, copy
+  `.env.example` to `.env` next to the exe, fill it in (SETUP.md), run `openzone-bridge.exe`.
+- **Linux x64**: `openzone-bridge-<version>-linux-x64.tar.gz` (since 0.9.0). `tar -xzf` it
+  anywhere, copy `.env.example` to `.env` next to the binary, fill it in, run
+  `./openzone-bridge`. It needs glibc 2.28 or newer, the Node 24 runtime's own floor (any
+  current Debian or Ubuntu). For systemd, point `ExecStart` of
+  `deploy/openzone-bridge.service` at the binary instead of `node src/index.js`.
+
+The executable reads `.env`, keeps its database in `state/` and serves `web/` from its own
+folder, whatever the current directory is; update by replacing the executable and `web/`,
+keep `.env` and `state/`. The console clients `scripts/storage.mjs` and
+`scripts/research.mjs` are not in the executable -- the admin site covers them; the scripts
+need Node and the repository.
 
 ## Building the release
 
 `npm run build` type-checks and builds the admin site (`web-src/` -> `web/dist/`, Vite);
 `npm run build:sea` then bundles the sources with esbuild, makes a Node single-executable
 blob and injects it into a copy of the running Node (`scripts/build-sea.mjs`); the result is
-`dist/openzone-bridge-<version>-<platform>-<arch>/` and its zip. The workflow
-`.github/workflows/release.yml` does the same on `windows-latest` for every tag and
-publishes the zip; `build:sea` refuses to package without a built site.
+`dist/openzone-bridge-<version>-<platform>-<arch>/` and its archive (a zip on Windows, a
+tar.gz on Linux). The workflow `.github/workflows/release.yml` does the same on
+`windows-latest` and `ubuntu-latest` for every tag and publishes both packages in one
+release; started by hand (`gh workflow run release.yml`) it builds both and keeps them as
+the run's artifacts without publishing. `build:sea` refuses to package without a built site.
 
 ## Tests
 

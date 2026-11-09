@@ -1,16 +1,23 @@
-# A tag v* becomes a GitHub release with the Windows single executable.
+# A tag v* becomes a GitHub release with the single executables for Windows
+# and Linux. Started by hand (workflow_dispatch) it only builds both and keeps
+# the packages as the run's artifacts -- the way to try a build before tagging.
 name: release
 
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,15 +27,35 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run build:sea
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.os }}
+          path: |
+            dist/openzone-bridge-*.zip
+            dist/openzone-bridge-*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
       - name: publish
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
+          TAG: ${{ github.ref_name }}
         run: |
-          $tag = "${{ github.ref_name }}"
-          $zip = (Get-ChildItem dist -Filter 'openzone-bridge-*-win32-x64.zip' | Select-Object -First 1).FullName
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $tag --title "openzone-bridge $tag" --notes "Windows x64 single executable: unzip, copy .env.example to .env and fill it in, run openzone-bridge.exe. README.md and SETUP.md are inside."
-          }
-          gh release upload $tag $zip --clobber
+          ls -l packages
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "openzone-bridge $TAG" --notes "Single executables with Node built in, nothing to install.
+
+          Windows x64: unzip openzone-bridge-*-win32-x64.zip, copy .env.example to .env and fill it in, run openzone-bridge.exe.
+          Linux x64: tar -xzf openzone-bridge-*-linux-x64.tar.gz, copy .env.example to .env and fill it in, run ./openzone-bridge (glibc 2.28 or newer).
+
+          README.md and SETUP.md are inside both."
+          fi
+          gh release upload "$TAG" packages/* --repo "$GITHUB_REPOSITORY" --clobber
