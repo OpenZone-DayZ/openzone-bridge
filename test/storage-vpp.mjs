@@ -111,6 +111,7 @@ ok('a stash is readable by the game', readable(stashBox), true);
 const hist = await ask({ op: 'history', id: BOX });
 ok('history answers versions and events', [hist.ok, hist.versions.length > 0, hist.events.some((e) => e.kind === 'take' && e.t === 'AKM' && e.name === 'Сокіл')], [true, true, true]);
 ok('history is readable by the game', readable(hist), true);
+ok('a history event carries no box and no uid (one box, the name is drawn)', hist.events.every((e) => !('box' in e) && !('uid' in e)), true);
 
 const v = hist.versions.map((x) => x.id);
 const diff = await ask({ op: 'diff', a: v[0], b: v[v.length - 1] });
@@ -129,6 +130,9 @@ ok('find is readable by the game', readable(found) && readable(none), true);
 
 const player = await ask({ op: 'player', uid: '76561198000000002' });
 ok('player answers the name and the events', [player.name, player.events.length], ['Сокіл', 1]);
+ok('a player event is what the page draws, no more', Object.keys(player.events[0]).sort(), ['at', 'box', 'col', 'kind', 'qty', 'row', 'slot', 't']);
+ok('player counts the moves over all events, not the page of rows', [player.took, player.put, player.last !== ''], [1, 0, true]);
+ok('player is readable by the game', readable(player), true);
 
 const health1 = await ask({ op: 'health' });
 ok('health is in megabytes with the clean-up counts and the servers', [health1.dbMb, health1.keepVersions, health1.keepEvents, health1.servers.map((x) => x.id)], [412.6, 12, 80, ['stand']]);
@@ -140,6 +144,7 @@ const gave = await ask({ op: 'give', id: BOX, t: 'Paper', qty: 2, admin: 'Вед
 ok('give answers the new version and nothing the game cannot read', [gave.ok, gave.version > 0, readable(gave)], [true, true, true]);
 const journal = await ask({ op: 'journal' });
 ok('the journal names the VPP admin and the box by its label', journal.events.filter((e) => e.kind === 'admin_give').map((e) => [e.admin, e.boxName]), [['Ведмідь (VPP)', 'Склад біля ангару']]);
+ok('a journal line is what the page draws, no more', Object.keys(journal.events[0]).sort(), ['admin', 'at', 'box', 'boxName', 'id', 'kind', 'note']);
 
 const stale = await ask({ op: 'shelve', id: BOX, root: 0, version: 1 });
 ok('a stale version is refused with its numbers', [stale.ok, stale.code, stale.a1, Number(stale.a2) > 1], [false, 'stale', '1', true]);

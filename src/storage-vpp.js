@@ -183,6 +183,18 @@ const eventRow = (e) => ({
   admin: str(e.admin),
 });
 
+// AN EVENT AS EACH PAGE DRAWS IT, AND NOTHING MORE. The answers reach the admin's game
+// at tens of kilobytes a second (measured on the stand 2026-12-02: the bridge answered a
+// player in 4 ms, the 72 KB of it took 1.9 s to arrive, and a 204-byte answer behind it
+// waited as long), so a field a page never draws is time the admin waits.
+const pick = (row, keys) => Object.fromEntries(keys.map((k) => [k, row[k]]));
+// Players: the player's own uid and name are the answer's, once; the page draws no note.
+const playerRow = (e) => pick(eventRow(e), ['at', 'kind', 'box', 't', 'qty', 'row', 'col', 'slot']);
+// History: one box, so no box; the page names the player, not his uid.
+const historyRow = (e) => pick(eventRow(e), ['id', 'at', 'kind', 'name', 't', 'qty', 'row', 'col', 'slot', 'note', 'admin']);
+// Journal: who, what, which box and the note, shorter.
+const journalRow = (e) => ({ ...pick(eventRow(e), ['id', 'at', 'kind', 'box', 'admin']), note: cutBytes(e.note, 200) });
+
 // What a write answers: the numbers a page needs to say what happened.
 const written = (r) => ({
   ok: true,
@@ -245,7 +257,7 @@ export function storageVpp({ store, admin }) {
     history: ({ id, limit }) => {
       const r = admin.history({ id, limit: limit || 200 });
       if (!r.ok) return r;
-      return { ok: true, id: str(id), versions: r.versions.map(versionRow), events: r.events.map(eventRow) };
+      return { ok: true, id: str(id), versions: r.versions.map(versionRow), events: r.events.map(historyRow) };
     },
 
     diff: ({ a, b }) => {
@@ -306,17 +318,19 @@ export function storageVpp({ store, admin }) {
       };
     },
 
+    // The page's list shows the newest 150 moves; its counts come from all of them.
     player: ({ uid, limit }) => {
-      const r = admin.player({ uid, limit: limit || 300 });
-      return { ok: true, uid: str(uid), name: str(r.name), events: r.events.map(eventRow) };
+      const r = admin.player({ uid, limit: limit || 150 });
+      const moves = store.movesBy(str(uid));
+      return { ok: true, uid: str(uid), name: str(r.name), took: moves.took, put: moves.put, last: moves.last, events: r.events.map(playerRow) };
     },
 
     journal: ({ limit, server }) => {
-      const r = admin.journal({ limit: limit || 300, server });
+      const r = admin.journal({ limit: limit || 150, server });
       const byId = named(server);
       return {
         ok: true,
-        events: r.events.map((e) => ({ ...eventRow(e), boxName: labelOf(byId, e.box_id) })),
+        events: r.events.map((e) => ({ ...journalRow(e), boxName: labelOf(byId, e.box_id) })),
       };
     },
 

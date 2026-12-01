@@ -247,6 +247,10 @@ export class StorageStore {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
       evOfBox: q('SELECT * FROM storage_events WHERE box_id = ? ORDER BY id DESC LIMIT ?'),
       evOfUid: q('SELECT * FROM storage_events WHERE uid = ? ORDER BY id DESC LIMIT ?'),
+      // A player's moves counted whole, not out of a page of rows (the VPP players page).
+      evMovesOfUid: q(`SELECT kind, COUNT(*) AS n, MAX(at) AS last FROM storage_events
+                       WHERE uid = ? AND kind IN ('take', 'out', 'stack_out', 'put', 'in', 'stack_in')
+                       GROUP BY kind`),
       // The bridge's own lines are filed under the server id 'admin' (the
       // admin ops' record()), so they are kept beside the chosen server's.
       evAdmin: q("SELECT * FROM storage_events WHERE admin != '' AND (? = '' OR server_id = ? OR server_id IN ('', 'admin')) ORDER BY id DESC LIMIT ?"),
@@ -776,6 +780,19 @@ export class StorageStore {
   }
   eventsBy(uid, limit = 100) {
     return this.q.evOfUid.all(uid, limit);
+  }
+
+  // How many times a player took from and put into storage, over all the events the
+  // database keeps, and when last: { took, put, last }.
+  movesBy(uid) {
+    const took = new Set(['take', 'out', 'stack_out']);
+    const out = { took: 0, put: 0, last: '' };
+    for (const r of this.q.evMovesOfUid.all(String(uid || ''))) {
+      if (took.has(r.kind)) out.took += r.n;
+      else out.put += r.n;
+      if (String(r.last || '') > out.last) out.last = String(r.last);
+    }
+    return out;
   }
 
   // ---- retention (design section 4.3) ----
