@@ -220,6 +220,17 @@ The proxy must pass the path without a prefix, e.g.
 | `ADMIN_MAP_SIZE` | 15360 | the world's size in metres for the map page's grid (Chernarus) |
 | `ADMIN_MAP_IMAGE` | unset | a map image the page draws under the boxes' pins, served as `admin/map.png` |
 
+### From the game: the OpenZone window in VPP
+
+The module «Сховище» of `OpenZone_Storage_VPP` shows the same boxes inside the game, in
+the OpenZone window of VPP Admin Tools. The game server checks the admin first, then asks
+`POST /v1/storage/vpp` with the shared secret like every other route: one op per letter,
+the site's own operations underneath, answers shaped for Enforce (no nulls) and cut to
+what the pages draw. The admin journal files those lines under `<name> (VPP)`. Teleport,
+kits, the report and putting a box where the admin stands are done by the game and work
+without the bridge; the pages built on the bridge's records say so when it does not
+answer.
+
 ## Research configs
 
 The bridge is the editor and the history of the seven configs of `OpenZone_Research`
