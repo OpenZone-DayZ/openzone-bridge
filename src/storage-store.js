@@ -247,7 +247,9 @@ export class StorageStore {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
       evOfBox: q('SELECT * FROM storage_events WHERE box_id = ? ORDER BY id DESC LIMIT ?'),
       evOfUid: q('SELECT * FROM storage_events WHERE uid = ? ORDER BY id DESC LIMIT ?'),
-      evAdmin: q("SELECT * FROM storage_events WHERE admin != '' AND (? = '' OR server_id = ? OR server_id = '') ORDER BY id DESC LIMIT ?"),
+      // The bridge's own lines are filed under the server id 'admin' (the
+      // admin ops' record()), so they are kept beside the chosen server's.
+      evAdmin: q("SELECT * FROM storage_events WHERE admin != '' AND (? = '' OR server_id = ? OR server_id IN ('', 'admin')) ORDER BY id DESC LIMIT ?"),
       evOld: q('DELETE FROM storage_events WHERE at < ?'),
       evOldCount: q('SELECT COUNT(*) AS n FROM storage_events WHERE at < ?'),
       evLastTake: q(`SELECT * FROM storage_events WHERE type = ? AND kind IN ('take', 'out', 'stack_out') ORDER BY id DESC LIMIT 1`),
@@ -752,6 +754,9 @@ export class StorageStore {
         } else {
           if (kind === 'placed' && box) this.seen(box, { class: String(e.type || ''), pos: String(e.note || ''), at, by: uid });
           if (kind === 'removed' && box) this.removed(box, at);
+          // An admin moved a box in the game (the VPP window's "put it where I
+          // stand"): the list and the map follow it before the next boot.
+          if (kind === 'admin_moved' && box && e.note) this.seen(box, { pos: String(e.note), at });
         }
       }
     });

@@ -5,6 +5,7 @@
 
 import { Xchg } from './storage-xchg.js';
 import { buildFile, parseChunk, parseFile, stampNow, WireError } from './storage-wire.js';
+import { refusal, storageVpp } from './storage-vpp.js';
 
 const list = (v) => (Array.isArray(v) ? v.map((x) => String(x)).filter(Boolean) : []);
 
@@ -12,6 +13,8 @@ export function storageRoutes({ store, xchg, admin }) {
   const off = { ok: false, why: 'storage not configured' };
   const bad = (why) => ({ ok: false, why });
   const boxId = (j) => (Xchg.isBoxId(j?.id) ? String(j.id) : '');
+  // The game's admin window (VPP): the same ops, answers shaped for Enforce.
+  const vpp = admin ? storageVpp({ store, admin }) : null;
 
   return {
     '/v1/storage/boot': async ({ Json, ServerId }) => {
@@ -281,6 +284,17 @@ export function storageRoutes({ store, xchg, admin }) {
 
     // The admin side: the console today, the web tomorrow (design sections
     // 4.5 and 8). One op per call, named in Json.op; `admin` names who.
+    // The OpenZone window in VPP asks through its game server, which is the
+    // authenticated caller: `ServerId` is the server whose world "in the
+    // world" is judged by (docs/specs/2026-12-01-openzone-storage-vpp-design.md).
+    '/v1/storage/vpp': async ({ Json, ServerId }) => {
+      const op = String(Json?.op || '');
+      const tag = String(Json?.tag || '');
+      if (!xchg) return { ...refusal(off.why, 'off'), op, tag };
+      if (!vpp) return { ...refusal('no admin side', 'off'), op, tag };
+      return vpp.handle(Json, ServerId);
+    },
+
     '/v1/storage/admin': async ({ Json }) => {
       if (!xchg) return off;
       if (!admin) return bad('no admin side');
