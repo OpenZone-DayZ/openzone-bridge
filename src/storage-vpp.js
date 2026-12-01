@@ -235,6 +235,10 @@ export function storageVpp({ store, admin }) {
       row.lockerId = r.box.locker ? str(r.box.locker.id) : '';
       row.lockerPos = r.box.locker ? str(r.box.locker.pos) : '';
       row.siblings = (r.box.siblings || []).map(stashRow);
+      // The current version's moment and source, for the card's "30.11 22:41 · session end".
+      const now = (r.versions || [])[0] || null;
+      row.verAt = now ? str(now.created_at || now.stamp) : '';
+      row.verSource = now ? str(now.source) : '';
       return { ok: true, box: row, items: (r.items || []).map(itemRow) };
     },
 

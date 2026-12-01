@@ -103,6 +103,7 @@ const box = await ask({ op: 'box', id: BOX });
 ok('box answers the row with its cells and the items', [box.ok, box.box.id, box.box.cellsMax >= 0, box.items.length], [true, BOX, true, 2]);
 ok('an item is the short shape', box.items[0], { r: 0, n: 0, p: -1, t: 'AKM', loc: 2, slot: 0, row: -1, col: -1, flip: 0, hp: 90, qty: 0, liq: 0, ammo: 0, blob: 1 });
 ok('box is readable by the game', readable(box), true);
+ok('box names the moment and the source of its current version', [box.box.verAt !== '', box.box.verSource], [true, 'park']);
 const stashBox = await ask({ op: 'box', id: STASH });
 ok('a stash names its locker', [stashBox.box.kind, stashBox.box.anchor, stashBox.box.lockerId], ['stash', '4654x10254', '-752164600-1145197753--884775745--1185021615']);
 ok('a stash is readable by the game', readable(stashBox), true);
