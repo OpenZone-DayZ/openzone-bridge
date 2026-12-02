@@ -193,8 +193,24 @@ export class StorageStore {
       // "proxy": the mod signs the fill of a box with that word instead of
       // the opener's name (OZS_Proxy, RequestOpenAs), and it would
       // otherwise be the latest name of everyone who opens boxes.
-      evNames: q(`SELECT uid, name FROM storage_events
-                  WHERE id IN (SELECT MAX(id) FROM storage_events WHERE uid != '' AND name != '' AND name != 'proxy' GROUP BY uid)`),
+      //
+      // FROM PLAYER TO PLAYER DOWN THE (uid, id) INDEX, NOT THROUGH THE WHOLE
+      // JOURNAL. Nearly every admin page asks for the names, and the bridge
+      // answers nobody meanwhile: grouped over all the events they took 4.6 s
+      // at a million of them and 11 to 19 s at three million, and the game
+      // gives a turn up after ten (measured 2026-12-02; this takes 3 ms).
+      evNames: q(`WITH RECURSIVE u(uid) AS (
+                    SELECT MIN(uid) FROM storage_events WHERE uid > ''
+                    UNION ALL
+                    SELECT (SELECT MIN(uid) FROM storage_events WHERE uid > u.uid) FROM u WHERE u.uid IS NOT NULL
+                  )
+                  SELECT p.uid AS uid, p.name AS name FROM (
+                    SELECT u.uid AS uid,
+                           (SELECT e.name FROM storage_events e
+                            WHERE e.uid = u.uid AND e.name != '' AND e.name != 'proxy'
+                            ORDER BY e.id DESC LIMIT 1) AS name
+                    FROM u WHERE u.uid IS NOT NULL) p
+                  WHERE p.name IS NOT NULL`),
       boxRemoved: q(`UPDATE storage_boxes SET status = 'removed', removed_at = ? WHERE box_id = ?`),
       boxBack: q(`UPDATE storage_boxes SET status = 'closed', removed_at = '' WHERE box_id = ?`),
       boxIds: q(`SELECT box_id FROM storage_boxes WHERE status != 'removed' ORDER BY box_id`),

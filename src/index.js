@@ -269,7 +269,13 @@ const storageHealth = () => ({
   auth: webAuth,
   dbBytes: dbBytes(cfg.dbPath),
   servers: serversInfo(),
-  keep: storage.keepPreview({ versionsDays: cfg.storageKeepVersionsDays, eventsDays: cfg.storageKeepEventsDays }),
+  // COUNTED WHEN IT IS READ, and only the health page reads it: nearly every
+  // page asks here for `servers` alone, and this walks the whole journal --
+  // half a second at three million events, with the bridge answering nobody
+  // (measured 2026-12-02).
+  get keep() {
+    return storage.keepPreview({ versionsDays: cfg.storageKeepVersionsDays, eventsDays: cfg.storageKeepEventsDays });
+  },
   map: { size: cfg.adminMapSize, image: !!cfg.adminMapImage && existsSync(cfg.adminMapImage) },
 });
 const storageAdminOps = storageAdmin({ store: storage, xchg, push: storagePush, health: storageHealth, sizes: (sid) => classSizes(core, sid) });

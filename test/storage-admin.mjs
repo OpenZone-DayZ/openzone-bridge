@@ -241,6 +241,21 @@ s.markOpen(BOX);
 ok('an open box shows in health', admin2.health().open.map((b) => b.box_id), [BOX]);
 s.markClosed(BOX);
 ok('health without a health function still answers', admin.health().ok, true);
+// Nearly every page asks health() for the servers alone. What the clean-up would
+// remove is counted over the whole journal, so it is read on the health page only.
+{
+  let counted = 0;
+  const lazy = storageAdmin({
+    store: s, xchg: x, push: () => {},
+    health: () => ({
+      servers: [{ id: 'stand', at: '', since: '', kinds: { storage: '2026-09-20T00:00:00Z' } }],
+      get keep() { counted++; return { versions: 0, events: 0 }; },
+    }),
+  });
+  for (const r of [lazy.boxes(), lazy.box({ id: BOX }), lazy.find({ type: 'Paper' }), lazy.journal({}), lazy.servers()]) ok('a page answers', r.ok, true);
+  ok('and counts nothing the clean-up would remove', counted, 0);
+  ok('the health page does', [lazy.health().keep, counted], [{ versions: 0, events: 0 }, 1]);
+}
 
 console.log('store: the save version of a version with bodies');
 

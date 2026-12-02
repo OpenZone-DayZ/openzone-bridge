@@ -333,6 +333,26 @@ ok('a placed event of a locker goes to the lockers, not the boxes', (() => { s.e
 ok('and a removed event too', (() => { s.events([{ at: '2026-09-27 19:30:00', kind: 'removed', box: '9-8-7-6', type: 'OZ_StashAnchor' }], 'stand'); return s.lockers().find((l) => l.key === '300x400').removed_at; })(), '2026-09-27 19:30:00');
 ok('seen at a boot, a removed locker is back', (() => { s.lockerSeen('9-8-7-6', { key: '300x400', at: '2026-09-27 20:00:00' }); return s.lockers().find((l) => l.key === '300x400').removed_at; })(), '');
 
+console.log('names');
+s.events([
+  { at: '2026-12-02 10:00:00', kind: 'open', box: BOX, uid: '900', name: 'Old' },
+  { at: '2026-12-02 10:00:01', kind: 'in', box: BOX, uid: '901', name: 'Other' },
+  { at: '2026-12-02 10:00:02', kind: 'open', box: BOX, uid: '900', name: 'New' },
+  { at: '2026-12-02 10:00:03', kind: 'open', box: BOX, uid: '900', name: 'proxy' },
+  { at: '2026-12-02 10:00:04', kind: 'out', box: BOX, uid: '900', name: '' },
+  { at: '2026-12-02 10:00:05', kind: 'open', box: BOX, uid: '902', name: 'proxy' },
+  { at: '2026-12-02 10:00:06', kind: 'removed', box: BOX, uid: '', name: 'Nobody' },
+], 'stand');
+const named = s.names();
+ok('a player is named after the last event that names them, "proxy" and "" not counting', [named.get('900'), named.get('901')], ['New', 'Other']);
+ok('a player no event names is not named, and neither is nobody', [named.has('902'), named.has('')], [false, false]);
+// NEARLY EVERY ADMIN PAGE ASKS FOR THE NAMES, and the bridge answers nobody
+// while it looks them up. Read off the whole journal they took 4.6 s at a
+// million events and over ten at three million -- longer than the game waits
+// for a turn (measured 2026-12-02).
+const plan = base.db.prepare(`EXPLAIN QUERY PLAN ${s.q.evNames.sourceSQL}`).all().map((r) => r.detail);
+ok('and asking for them does not walk the journal', plan.filter((d) => /SCAN (TABLE )?storage_events/.test(d)), []);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 base.close();
 process.exit(fail ? 1 : 0);
